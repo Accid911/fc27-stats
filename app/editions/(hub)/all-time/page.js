@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { loadArchive } from '@/lib/server-data';
-import { buildModel, teamRecord, playerStats, topBy, allHonours, leagueTable, ordinal, seasonLabel, seasonPlayoff } from '@/lib/data';
+import { buildModel, teamRecord, playerStats, topBy, allHonours, leagueTable, ordinal, seasonLabel, seasonPlayoff, crowdStats, mergeRanked, transferIncome, formatMoney } from '@/lib/data';
+import RankList from '@/components/RankList';
+import { plural, shortList, tally } from '@/components/StatCards';
 import { editionPath } from '@/lib/editions';
 import ClubBadge from '@/components/ClubBadge';
 import ArchiveLocked from '@/components/ArchiveLocked';
@@ -28,8 +30,20 @@ export default async function AllTimePage() {
       const club = leagueTable(model, s.id).club;
       return { season: s, best, club };
     });
-    return { edition, model, stats, honours, rec, seasonBests };
+    // clubs / countries / viewers, tagged with the edition so the merged lists can say where
+    const crowd = Object.fromEntries(
+      Object.entries(crowdStats(model)).map(([k, list]) => [k, list.map((e) => ({ ...e, editions: [edition.club] }))])
+    );
+    return { edition, model, stats, honours, rec, seasonBests, crowd, income: transferIncome(model) };
   });
+  const crowd = Object.fromEntries(
+    ['buyers', 'loanClubs', 'scouted', 'nationalities', 'kitPickers', 'scoutPickers'].map((k) => [k, mergeRanked(rows.map((r) => r.crowd[k]))])
+  );
+  const currency = rows[0]?.model.currency || '£';
+  const money = (v) => formatMoney(v, currency);
+  const totalIncome = rows.reduce((a, r) => a + r.income.income, 0);
+  const totalSold = rows.reduce((a, r) => a + r.income.sold, 0);
+  const where = (e) => (rows.length > 1 && e.editions?.length ? ` · ${e.editions.join(', ')}` : '');
 
   const all = rows.flatMap((r) => r.stats).filter((p) => p.apps > 0);
   const total = rows.reduce(
@@ -170,6 +184,83 @@ export default async function AllTimePage() {
               </div>
             ))
           )}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2>Transfer income per edition</h2>
+        <div className="card pad-0">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Edition</th><th className="num">Players sold</th><th className="num">Income</th><th>Record sale</th></tr></thead>
+              <tbody>
+                {[...rows].filter((r) => r.model.seasons.length || r.income.sold).sort((a, b) => b.income.income - a.income.income || a.edition.number - b.edition.number).map(({ edition, income }) => (
+                  <tr key={edition.id}>
+                    <td>
+                      <Link href={editionPath(edition)} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <ClubBadge edition={edition} size={22} /> {edition.club}
+                      </Link>
+                      <span className="muted"> · {edition.game}</span>
+                    </td>
+                    <td className="num">{income.sold}</td>
+                    <td className="num" style={{ fontWeight: 700 }}>{income.sold ? money(income.income) : '—'}</td>
+                    <td className="muted">
+                      {income.record ? (
+                        <>
+                          <Link href={`${editionPath(edition)}/players/${income.record.player_id}`}>{income.record.player.name}</Link> to {income.record.club} ({money(income.record.fee)})
+                        </>
+                      ) : '—'}
+                    </td>
+                  </tr>
+                ))}
+                <tr>
+                  <td style={{ fontWeight: 700 }}>All editions</td>
+                  <td className="num" style={{ fontWeight: 700 }}>{totalSold}</td>
+                  <td className="num" style={{ fontWeight: 700, color: 'var(--gold)' }}>{money(totalIncome)}</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <h2>Clubs, countries &amp; viewers</h2>
+        <div className="grid grid-2">
+          <RankList
+            title="Clubs that bought our players"
+            rows={crowd.buyers.map((e) => ({ ...e, sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}${where(e)}` }))}
+            empty="Nobody has been sold yet."
+          />
+          <RankList
+            title="Clubs that loaned our players"
+            rows={crowd.loanClubs.map((e) => ({ ...e, sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}${where(e)}` }))}
+            empty="Nobody has been loaned out yet."
+          />
+          <RankList
+            title="Every country scouted"
+            note={crowd.scouted.length ? `${plural(crowd.scouted.length, 'country')} in total, most scouted first.` : null}
+            limit={Infinity}
+            rows={crowd.scouted.map((e) => ({ ...e, sub: [e.players.length ? `found ${shortList(e.players.map((p) => p.name))}` : null, rows.length > 1 && e.editions?.length ? e.editions.join(', ') : null].filter(Boolean).join(' · ') }))}
+            empty="No scouting trips yet."
+          />
+          <RankList
+            title="Where our players come from"
+            note="Every academy player of every edition."
+            rows={crowd.nationalities.map((e) => ({ ...e, sub: `${e.now ? `${e.now} still at their club` : 'none at their club now'}${where(e)}` }))}
+            empty="No countries entered yet."
+          />
+          <RankList
+            title="Viewers with the most kit numbers picked"
+            rows={crowd.kitPickers.map((e) => ({ ...e, sub: `${shortList(e.items, 4)}${where(e)}` }))}
+            empty="No kit numbers picked by viewers yet."
+          />
+          <RankList
+            title="Viewers with the most countries scouted"
+            rows={crowd.scoutPickers.map((e) => ({ ...e, sub: `${shortList(tally(e.items), 4)}${where(e)}` }))}
+            empty="No scouting picks by viewers yet."
+          />
         </div>
       </section>
 

@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { buildModel, teamRecord, streaks, leagueTable, playerStats, topBy, recordBook, countBy, positionGroup, POSITION_GROUPS, ordinal, seasonLabel, formatMoney, MOVE_LABEL, fixture, fixtureText, funFacts, allHonours, overallImprovers, squadOverallBySeason, subFacts, moreRecords } from '@/lib/data';
+import { buildModel, teamRecord, streaks, leagueTable, playerStats, topBy, recordBook, countBy, positionGroup, POSITION_GROUPS, ordinal, seasonLabel, formatMoney, MOVE_LABEL, fixture, fixtureText, funFacts, allHonours, overallImprovers, squadOverallBySeason, subFacts, moreRecords, crowdStats } from '@/lib/data';
+import RankList from '@/components/RankList';
+import { shortList, tally } from '@/components/StatCards';
 import Leaderboard from '@/components/Leaderboard';
 import DemoNotice from '@/components/DemoNotice';
 import { BarList, ColumnChart } from '@/components/Charts';
@@ -58,7 +60,8 @@ export default function RecordsView({ data, base = '', edition = null }) {
   const more = moreRecords(model);
   const minMinutes = 450; // 5 full matches before a per-90 figure counts
   const timed = stats.some((p) => p.minutes > 0);
-  const scouted = countBy(model.scouting, (sc) => sc.country);
+  const crowd = crowdStats(model);
+  const money = (v) => formatMoney(v, model.currency);
 
   return (
     <>
@@ -307,12 +310,46 @@ export default function RecordsView({ data, base = '', edition = null }) {
             <h3 style={{ marginBottom: 12 }}>Goals by position</h3>
             <BarList rows={fun.goalsByGroup} tip={(r) => `${r.label}: ${plural(r.value, 'goal')}`} />
           </div>
-          {scouted.length > 0 && (
-            <div className="card">
-              <h3 style={{ marginBottom: 12 }}>Countries scouted by the viewers</h3>
-              <BarList rows={scouted.slice(0, 10)} tip={(r) => `${r.label}: scouted ${plural(r.value, 'time')}`} />
-            </div>
-          )}
+        </div>
+      </section>
+      <section className="section">
+        <h2>Clubs, countries &amp; viewers</h2>
+        <div className="grid grid-2">
+          <RankList
+            title="Clubs that bought our players"
+            rows={crowd.buyers.map((e) => ({ ...e, sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}` }))}
+            format={(v) => v}
+            empty="Nobody has been sold yet."
+          />
+          <RankList
+            title="Clubs that loaned our players"
+            rows={crowd.loanClubs.map((e) => ({ ...e, sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}` }))}
+            empty="Nobody has been loaned out yet."
+          />
+          <RankList
+            title="Countries scouted"
+            rows={crowd.scouted.map((e) => ({
+              ...e,
+              sub: [e.items.length ? `picked by ${shortList(tally(e.items))}` : null, e.players.length ? `found ${shortList(e.players.map((p) => p.name))}` : null].filter(Boolean).join(' · '),
+            }))}
+            empty="No scouting trips yet."
+          />
+          <RankList
+            title="Where our players come from"
+            note="Every academy player we have or had."
+            rows={crowd.nationalities.map((e) => ({ ...e, sub: e.now ? `${e.now} still at the club` : 'none at the club now' }))}
+            empty="No countries entered yet."
+          />
+          <RankList
+            title="Viewers with the most kit numbers picked"
+            rows={crowd.kitPickers.map((e) => ({ ...e, sub: shortList(e.items, 4) }))}
+            empty="No kit numbers picked by viewers yet."
+          />
+          <RankList
+            title="Viewers with the most countries scouted"
+            rows={crowd.scoutPickers.map((e) => ({ ...e, sub: shortList(tally(e.items), 4) }))}
+            empty="No scouting picks by viewers yet."
+          />
         </div>
       </section>
     </>

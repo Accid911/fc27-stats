@@ -91,6 +91,10 @@ The publishable/anon key is safe to be public — the database rules (Row Level 
 
 Admin → **Editions** → **Details** on the edition → tick **Public — everyone can see this edition in the archive** → **Save edition**. It appears straight away at `/editions` (the archive) and `/editions/<number>`, and once one older edition is public the club name top left becomes an **edition switcher** (click it to jump between editions, the archive and all-time stats) and the footer gets an **Earlier Youth Editions** link. Older editions show a strip “You’re viewing … an earlier Youth Edition” with a link back to the current career. The admin isn't in the menu: go to `/admin` yourself. Untick it to hide the edition again; nothing is deleted.
 
+## Clubs, countries & viewers
+
+Calculated automatically from what you already enter, per edition (Records page) and for all editions together (all-time page): clubs that bought or loaned our players, countries scouted (the all-time page lists every one), where the players come from, and the viewers with the most kit numbers picked and countries scouted. Club names and viewer names are matched case-insensitively (“@Kev” = “kev”), so type them the same way each time. The all-time page also shows the transfer income of every edition.
+
 ## Using the admin
 
 - **Players** — fill in name, position, country, the season he joined (defaults to the latest) and press Enter. Clean sheets are counted automatically for goalkeepers only. Click **Edit / transfer** to change details or to **Sell**, **Loan out**, bring **Back from loan** or **Release** a player (club, fee like `12.5m` or `850k`, season, date). Click **Edit** next to a move in the history to fix it (club, fee, loan length, season, date, notes, or even the kind of move), or ✕ to remove it. When you're signed in, every player page also shows an **✎ Edit player, transfers & loans** button that opens that player here.

@@ -1,7 +1,18 @@
 import Link from 'next/link';
 import { fixture, seasonLabel } from '@/lib/data';
 
-export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : /(s|x|ch|sh)$/.test(word) ? 'es' : 's'}`;
+// "Cole, Grant, Doyle +2 more"
+export const shortList = (names, n = 3) => (names.length > n ? `${names.slice(0, n).join(', ')} +${names.length - n} more` : names.join(', '));
+
+export const plural = (n, word) =>
+  `${n} ${n === 1 ? word : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}${/(s|x|ch|sh)$/.test(word) ? 'es' : 's'}`}`;
+
+// ["Brazil", "Brazil", "Japan"] → ["Brazil ×2", "Japan"]
+export const tally = (items) => {
+  const m = new Map();
+  for (const it of items) m.set(it, (m.get(it) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => (n > 1 ? `${k} ×${n}` : k));
+};
 
 export function Kpi({ value, label, gold }) {
   return (

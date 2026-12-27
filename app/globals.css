@@ -432,3 +432,11 @@ tr.group-row td { background: var(--surface-2); color: var(--muted); font-size: 
   .nav-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-toggle { padding: 9px 11px !important; }
 }
+
+/* Ranked lists (clubs, countries, viewers) */
+.rank-sub { display: block; font-size: 12px; font-weight: 400; white-space: normal; }
+.rank-more summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; padding: 10px 0 2px; list-style: none; }
+.rank-more summary::-webkit-details-marker { display: none; }
+.rank-more summary::before { content: '▸ '; }
+.rank-more[open] summary::before { content: '▾ '; }
+.rank-more[open] summary { border-bottom: 1px solid var(--border); padding-bottom: 8px; }
