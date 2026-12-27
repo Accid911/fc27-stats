@@ -241,7 +241,6 @@ export default async function AllTimePage() {
           <RankList
             title="Every country scouted"
             note={crowd.scouted.length ? `${plural(crowd.scouted.length, 'country')} in total, most scouted first.` : null}
-            limit={Infinity}
             rows={crowd.scouted.map((e) => ({ ...e, sub: [e.players.length ? `found ${shortList(e.players.map((p) => p.name))}` : null, rows.length > 1 && e.editions?.length ? e.editions.join(', ') : null].filter(Boolean).join(' · ') }))}
             empty="No scouting trips yet."
           />
