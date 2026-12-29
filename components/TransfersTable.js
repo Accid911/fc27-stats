@@ -73,7 +73,7 @@ export default function TransfersTable({ rows }) {
               <td><Link href={r.playerHref}>{r.player}</Link></td>
               <td className="muted">{r.pos || '—'}</td>
               <td><span className={`badge ${r.badge}`}>{r.what}</span></td>
-              <td>{r.club || '—'}</td>
+              <td>{r.club ? (r.clubHref ? <Link href={r.clubHref}>{r.club}</Link> : r.club) : '—'}</td>
               <td className="num" style={{ fontWeight: 700 }}>{r.feeText}</td>
               <td className="muted">{r.now}</td>
             </tr>

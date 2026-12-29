@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clubHref, countryHref, viewerHref } from '@/lib/links';
 import { buildModel, teamRecord, streaks, leagueTable, playerStats, topBy, recordBook, countBy, positionGroup, POSITION_GROUPS, ordinal, seasonLabel, formatMoney, MOVE_LABEL, fixture, fixtureText, funFacts, allHonours, overallImprovers, squadOverallBySeason, subFacts, moreRecords, crowdStats } from '@/lib/data';
 import RankList from '@/components/RankList';
 import { shortList, tally } from '@/components/StatCards';
@@ -317,19 +318,20 @@ export default function RecordsView({ data, base = '', edition = null }) {
         <div className="grid grid-2">
           <RankList
             title="Clubs that bought our players"
-            rows={crowd.buyers.map((e) => ({ ...e, sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}` }))}
+            rows={crowd.buyers.map((e) => ({ ...e, href: clubHref(e.label), sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}` }))}
             format={(v) => v}
             empty="Nobody has been sold yet."
           />
           <RankList
             title="Clubs that loaned our players"
-            rows={crowd.loanClubs.map((e) => ({ ...e, sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}` }))}
+            rows={crowd.loanClubs.map((e) => ({ ...e, href: clubHref(e.label), sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}` }))}
             empty="Nobody has been loaned out yet."
           />
           <RankList
             title="Countries scouted"
             rows={crowd.scouted.map((e) => ({
               ...e,
+              href: countryHref(e.label),
               sub: [e.items.length ? `picked by ${shortList(tally(e.items))}` : null, e.players.length ? `found ${shortList(e.players.map((p) => p.name))}` : null].filter(Boolean).join(' · '),
             }))}
             empty="No scouting trips yet."
@@ -337,17 +339,17 @@ export default function RecordsView({ data, base = '', edition = null }) {
           <RankList
             title="Where our players come from"
             note="Every academy player we have or had."
-            rows={crowd.nationalities.map((e) => ({ ...e, sub: e.now ? `${e.now} still at the club` : 'none at the club now' }))}
+            rows={crowd.nationalities.map((e) => ({ ...e, href: countryHref(e.label), sub: e.now ? `${e.now} still at the club` : 'none at the club now' }))}
             empty="No countries entered yet."
           />
           <RankList
             title="Viewers with the most kit numbers picked"
-            rows={crowd.kitPickers.map((e) => ({ ...e, sub: shortList(e.items, 4) }))}
+            rows={crowd.kitPickers.map((e) => ({ ...e, href: viewerHref(e.label), sub: shortList(e.items, 4) }))}
             empty="No kit numbers picked by viewers yet."
           />
           <RankList
             title="Viewers with the most countries scouted"
-            rows={crowd.scoutPickers.map((e) => ({ ...e, sub: shortList(tally(e.items), 4) }))}
+            rows={crowd.scoutPickers.map((e) => ({ ...e, href: viewerHref(e.label), sub: shortList(tally(e.items), 4) }))}
             empty="No scouting picks by viewers yet."
           />
         </div>

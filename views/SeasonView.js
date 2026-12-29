@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { clubHref, countryHref, viewerHref } from '@/lib/links';
 import Link from 'next/link';
 import { buildModel, teamRecord, leagueTable, playerStats, ordinal, seasonLabel, formatMoney, moveFee, MOVE_LABEL, seasonHonours, seasonPlayoff, loanLengthLabel, squadOverallBySeason } from '@/lib/data';
 import SortableTable from '@/components/SortableTable';
@@ -194,8 +195,8 @@ export default function SeasonView({ data, id, base = '', edition = null }) {
                     const found = data.players.filter((p) => p.scouting_id === sc.id);
                     return (
                       <tr key={sc.id}>
-                        <td style={{ fontWeight: 600 }}>{sc.country}</td>
-                        <td>{sc.suggested_by || '—'}</td>
+                        <td style={{ fontWeight: 600 }}><Link href={countryHref(sc.country)}>{sc.country}</Link></td>
+                        <td>{sc.suggested_by ? <Link href={viewerHref(sc.suggested_by)}>{sc.suggested_by}</Link> : '—'}</td>
                         <td className="num muted">{sc.episode ?? '—'}</td>
                         <td style={{ whiteSpace: 'normal' }}>
                           {found.length
@@ -224,7 +225,7 @@ export default function SeasonView({ data, id, base = '', edition = null }) {
                     <tr key={mv.id}>
                       <td><Link href={`${base}/players/${mv.player_id}`}>{mv.player.name}</Link></td>
                       <td>{MOVE_LABEL[mv.type]}{mv.type === 'loan' && mv.loan_length ? <span className="muted"> · {loanLengthLabel(mv.loan_length)}</span> : null}</td>
-                      <td>{mv.club || '—'}</td>
+                      <td>{mv.club ? <Link href={clubHref(mv.club)}>{mv.club}</Link> : '—'}</td>
                       <td className="num">{moveFee(mv) != null ? formatMoney(moveFee(mv), model.currency) : '—'}</td>
                     </tr>
                   ))}

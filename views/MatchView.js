@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clubHref } from '@/lib/links';
 import { notFound } from 'next/navigation';
 import { buildModel, seasonLabel, fixture, fixtureText, matchSubs } from '@/lib/data';
 import { positionOrder } from '@/lib/constants';
@@ -82,6 +83,11 @@ export default function MatchView({ data, id, base = '', edition = null }) {
         )}
       </div>
 
+      {clubHref(m.opponent) && (
+        <p style={{ marginTop: 14 }}>
+          <Link className="link" href={clubHref(m.opponent)}>Every match against {m.opponent} →</Link>
+        </p>
+      )}
       {m.notes && <p className="muted" style={{ marginTop: 16 }}>{m.notes}</p>}
 
       <section className="section">

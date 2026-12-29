@@ -95,6 +95,10 @@ Admin → **Editions** → **Details** on the edition → tick **Public — ever
 
 Calculated automatically from what you already enter, per edition (Records page) and for all editions together (all-time page): clubs that bought or loaned our players, countries scouted (the all-time page lists every one), where the players come from, and the viewers with the most kit numbers picked and countries scouted. Club names and viewer names are matched case-insensitively (“@Kev” = “kev”), so type them the same way each time. The all-time page also shows the transfer income of every edition.
 
+## Club, viewer and country pages
+
+Club names (transfers, loans, opponents), viewer names (kit picks, scouting) and countries are clickable everywhere and open one page across all editions visitors can see: `/clubs/<name>` (players they bought or loaned, matches against them), `/viewers/<name>` (every kit number picked and country scouted) and `/countries/<name>` (every player from there and every scouting trip). Pages are found by name, ignoring capitals, accents and a leading @, so keep spelling consistent.
+
 ## Using the admin
 
 - **Players** — fill in name, position, country, the season he joined (defaults to the latest) and press Enter. Clean sheets are counted automatically for goalkeepers only. Click **Edit / transfer** to change details or to **Sell**, **Loan out**, bring **Back from loan** or **Release** a player (club, fee like `12.5m` or `850k`, season, date). Click **Edit** next to a move in the history to fix it (club, fee, loan length, season, date, notes, or even the kind of move), or ✕ to remove it. When you're signed in, every player page also shows an **✎ Edit player, transfers & loans** button that opens that player here.

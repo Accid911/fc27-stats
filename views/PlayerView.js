@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clubHref, countryHref, viewerHref } from '@/lib/links';
 import { notFound } from 'next/navigation';
 import {
   buildModel, playerStats, seasonLabel, statusText, formatMoney, moveFee, fixtureText, loanLengthLabel, momentLabel, momentShort, overallSummary,
@@ -94,7 +95,7 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
       <DemoNotice demo={data.demo} />
       <div className="eyebrow">
         {player.position || 'Player'}
-        {player.country ? ` · ${player.country}` : ''}
+        {player.country ? <> · <Link className="name-link" href={countryHref(player.country)}>{player.country}</Link></> : ''}
         {all.joined ? ` · Joined ${seasonLabel(all.joined.season)}` : ''}
       </div>
       <h1>
@@ -108,14 +109,15 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
       </div>
       {player.kit_number != null && player.kit_chosen_by && (
         <p className="kit-credit">
-          #{player.kit_number} picked by <b>{player.kit_chosen_by}</b>
+          #{player.kit_number} picked by <Link className="name-link" href={viewerHref(player.kit_chosen_by)}><b>{player.kit_chosen_by}</b></Link>
           {player.kit_chosen_episode ? <> in episode {player.kit_chosen_episode}</> : null}
         </p>
       )}
       {scouted && (
         <p className="kit-credit">
-          Found when scouting <Link className="link" href={`${base}/seasons/${scouted.season_id}#scouting`}><b>{scouted.country}</b></Link> in {seasonLabel(scouted.season)}
-          {scouted.suggested_by ? <>, suggested by <b>{scouted.suggested_by}</b></> : null}
+          Found when scouting <Link className="link" href={countryHref(scouted.country)}><b>{scouted.country}</b></Link> in{' '}
+          <Link className="name-link" href={`${base}/seasons/${scouted.season_id}#scouting`}>{seasonLabel(scouted.season)}</Link>
+          {scouted.suggested_by ? <>, suggested by <Link className="name-link" href={viewerHref(scouted.suggested_by)}><b>{scouted.suggested_by}</b></Link></> : null}
           {scouted.episode ? <> (episode {scouted.episode})</> : null}
         </p>
       )}
@@ -195,7 +197,7 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
                         {MOVE_LABEL[mv.type]}
                         {mv.type === 'loan' && mv.loan_length ? <span className="muted" style={{ fontWeight: 400 }}> · {loanLengthLabel(mv.loan_length)}</span> : null}
                       </td>
-                      <td>{mv.club || '—'}</td>
+                      <td>{mv.club ? <Link href={clubHref(mv.club)}>{mv.club}</Link> : '—'}</td>
                       <td className="num">{moveFee(mv) != null ? formatMoney(moveFee(mv), model.currency) : '—'}</td>
                       <td className="muted" style={{ whiteSpace: 'normal' }}>{mv.notes || ''}</td>
                     </tr>

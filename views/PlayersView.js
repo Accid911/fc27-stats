@@ -1,4 +1,5 @@
 import { buildModel, playerStats, statusText } from '@/lib/data';
+import { countryHref } from '@/lib/links';
 import PlayersTable from '@/components/PlayersTable';
 import DemoNotice from '@/components/DemoNotice';
 import TransfersSection from '@/components/TransfersSection';
@@ -11,6 +12,7 @@ export default function PlayersView({ data, base = '', edition = null }) {
     status: statusText(model.statusById[p.id]),
     statusKey: model.statusById[p.id]?.status || 'squad',
     joinedNo: p.joined?.season.number ?? null,
+    countryHref: countryHref(p.country),
     joined: undefined,
   }));
 
@@ -28,7 +30,7 @@ export default function PlayersView({ data, base = '', edition = null }) {
           columns={[
             { key: 'name', label: 'Player', href: 'href' },
             { key: 'position', label: 'Pos' },
-            { key: 'country', label: 'Country' },
+            { key: 'country', label: 'Country', href: 'countryHref' },
             { key: 'joinedNo', label: 'Joined (S)', num: true },
             { key: 'status', label: 'Status' },
             { key: 'apps', label: 'Apps', num: true },

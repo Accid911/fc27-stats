@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clubHref, countryHref, viewerHref } from '@/lib/links';
 import { loadArchive } from '@/lib/server-data';
 import { buildModel, teamRecord, playerStats, topBy, allHonours, leagueTable, ordinal, seasonLabel, seasonPlayoff, crowdStats, mergeRanked, transferIncome, formatMoney } from '@/lib/data';
 import RankList from '@/components/RankList';
@@ -230,34 +231,34 @@ export default async function AllTimePage() {
         <div className="grid grid-2">
           <RankList
             title="Clubs that bought our players"
-            rows={crowd.buyers.map((e) => ({ ...e, sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}${where(e)}` }))}
+            rows={crowd.buyers.map((e) => ({ ...e, href: clubHref(e.label), sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}${where(e)}` }))}
             empty="Nobody has been sold yet."
           />
           <RankList
             title="Clubs that loaned our players"
-            rows={crowd.loanClubs.map((e) => ({ ...e, sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}${where(e)}` }))}
+            rows={crowd.loanClubs.map((e) => ({ ...e, href: clubHref(e.label), sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}${where(e)}` }))}
             empty="Nobody has been loaned out yet."
           />
           <RankList
             title="Every country scouted"
             note={crowd.scouted.length ? `${plural(crowd.scouted.length, 'country')} in total, most scouted first.` : null}
-            rows={crowd.scouted.map((e) => ({ ...e, sub: [e.players.length ? `found ${shortList(e.players.map((p) => p.name))}` : null, rows.length > 1 && e.editions?.length ? e.editions.join(', ') : null].filter(Boolean).join(' · ') }))}
+            rows={crowd.scouted.map((e) => ({ ...e, href: countryHref(e.label), sub: [e.players.length ? `found ${shortList(e.players.map((p) => p.name))}` : null, rows.length > 1 && e.editions?.length ? e.editions.join(', ') : null].filter(Boolean).join(' · ') }))}
             empty="No scouting trips yet."
           />
           <RankList
             title="Where our players come from"
             note="Every academy player of every edition."
-            rows={crowd.nationalities.map((e) => ({ ...e, sub: `${e.now ? `${e.now} still at their club` : 'none at their club now'}${where(e)}` }))}
+            rows={crowd.nationalities.map((e) => ({ ...e, href: countryHref(e.label), sub: `${e.now ? `${e.now} still at their club` : 'none at their club now'}${where(e)}` }))}
             empty="No countries entered yet."
           />
           <RankList
             title="Viewers with the most kit numbers picked"
-            rows={crowd.kitPickers.map((e) => ({ ...e, sub: `${shortList(e.items, 4)}${where(e)}` }))}
+            rows={crowd.kitPickers.map((e) => ({ ...e, href: viewerHref(e.label), sub: `${shortList(e.items, 4)}${where(e)}` }))}
             empty="No kit numbers picked by viewers yet."
           />
           <RankList
             title="Viewers with the most countries scouted"
-            rows={crowd.scoutPickers.map((e) => ({ ...e, sub: `${shortList(tally(e.items), 4)}${where(e)}` }))}
+            rows={crowd.scoutPickers.map((e) => ({ ...e, href: viewerHref(e.label), sub: `${shortList(tally(e.items), 4)}${where(e)}` }))}
             empty="No scouting picks by viewers yet."
           />
         </div>

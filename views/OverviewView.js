@@ -1,4 +1,5 @@
 import { editionTheme } from '@/lib/themes';
+import { clubHref } from '@/lib/links';
 import Link from 'next/link';
 import { buildModel, teamRecord, streaks, leagueTable, playerStats, topBy, recordBook, countBy, positionGroup, POSITION_GROUPS, ordinal, seasonLabel, formatMoney, moveFee, MOVE_LABEL, fixture, fixtureText, funFacts, allHonours } from '@/lib/data';
 import Logo from '@/components/Logo';
@@ -173,7 +174,7 @@ export default function OverviewView({ data, base = '', edition = null }) {
               <span className="name">
                 <Link href={`${base}/players/${mv.player_id}`}>{mv.player.name}</Link>
                 <span className="muted" style={{ display: 'block', fontSize: 12, fontWeight: 400 }}>
-                  {MOVE_LABEL[mv.type]}{mv.club ? ` · ${mv.club}` : ''}{mv.season ? ` · ${seasonLabel(mv.season)}` : ''}
+                  {MOVE_LABEL[mv.type]}{mv.club ? <> · <Link href={clubHref(mv.club)}>{mv.club}</Link></> : ''}{mv.season ? ` · ${seasonLabel(mv.season)}` : ''}
                 </span>
               </span>
               {moveFee(mv) != null && <span className="val" style={{ fontSize: 20 }}>{formatMoney(moveFee(mv), model.currency)}</span>}

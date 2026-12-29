@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clubHref } from '@/lib/links';
 import { formatMoney, seasonLabel, MOVE_LABEL, statusText, moveFee, loanLengthLabel } from '@/lib/data';
 import { Kpi } from '@/components/StatCards';
 import TransfersTable from '@/components/TransfersTable';
@@ -29,6 +30,7 @@ export default function TransfersSection({ model, data, base = '' }) {
       what: mv.type === 'loan' && mv.loan_length ? `${MOVE_LABEL[mv.type]} (${loanLengthLabel(mv.loan_length).replace(/ loan$/, '')})` : MOVE_LABEL[mv.type],
       badge: TYPE_BADGE[mv.type],
       club: mv.club || '',
+      clubHref: clubHref(mv.club),
       fee: fee != null ? Number(fee) : null,
       feeText: fee != null ? formatMoney(fee, model.currency) : '—',
       now: statusText(model.statusById[mv.player_id]),
