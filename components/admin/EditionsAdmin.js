@@ -1,13 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ClubBadge from '@/components/ClubBadge';
 import { editionLabel, crestUrl } from '@/lib/editions';
 
 // All Youth Editions: details (crest, video link, intro text) and whether the public can see them.
-export default function EditionsAdmin({ editions, allData, api, onChanged, onPick }) {
+export default function EditionsAdmin({ editions, api, onChanged, onPick }) {
+  // seasons / players / matches per edition (a light query: only the edition column)
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    let stop = false;
+    api.editionCounts().then((c) => !stop && setCounts(c)).catch(() => !stop && setCounts({}));
+    return () => {
+      stop = true;
+    };
+  }, [api, editions]);
   const [open, setOpen] = useState(null);
-  const count = (t, id) => (allData?.[t] || []).filter((r) => r.edition_id === id).length;
+  const count = (t, id) => counts?.[id]?.[t] ?? 0;
   const list = [...editions].sort((a, b) => b.number - a.number);
   const publicCount = editions.filter((e) => e.is_public && !e.is_current).length;
 
@@ -30,7 +39,7 @@ export default function EditionsAdmin({ editions, allData, api, onChanged, onPic
               <div style={{ flex: 1, minWidth: 200 }}>
                 <b>{editionLabel(ed)}</b>
                 <div className="muted" style={{ fontSize: 13 }}>
-                  {seasons} season{seasons === 1 ? '' : 's'} · {players} player{players === 1 ? '' : 's'} · {matches} match{matches === 1 ? '' : 'es'}
+                  {counts ? <>{seasons} season{seasons === 1 ? '' : 's'} · {players} player{players === 1 ? '' : 's'} · {matches} match{matches === 1 ? '' : 'es'}</> : 'Counting…'}
                 </div>
               </div>
               {ed.is_current ? (
@@ -51,7 +60,7 @@ export default function EditionsAdmin({ editions, allData, api, onChanged, onPic
                 key={ed.id}
                 edition={ed}
                 api={api}
-                hasData={seasons + matches + players > 0}
+                hasData={!counts || seasons + matches + players > 0}
                 onSaved={async () => {
                   await onChanged();
                   setOpen(null);

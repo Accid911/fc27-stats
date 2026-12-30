@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase, demoAllowed } from '@/lib/supabase';
 import { makeApi } from '@/lib/admin-api';
 import { seasonLabel } from '@/lib/data';
@@ -12,7 +12,7 @@ import { CREATOR, DEFAULT_TAGLINE } from '@/lib/site';
 import PlayersAdmin from './PlayersAdmin';
 import BackupPanel, { readLastBackup, daysAgo } from './BackupPanel';
 import EditionsAdmin from './EditionsAdmin';
-import { filterByEdition, editionSettings, editionLabel } from '@/lib/editions';
+import { editionSettings, editionLabel } from '@/lib/editions';
 import { setAdminCookie, clearAdminCookie } from '@/lib/admin-cookie';
 
 const TABS = ['Matches', 'Players', 'Seasons', 'Scouting', 'Other trophies', 'Editions', 'Backup', 'Site settings'];
@@ -94,9 +94,13 @@ function Login({ sb }) {
 }
 
 function Dashboard({ api, email, onSignOut }) {
-  const [allData, setData] = useState(null);
+  // The admin loads the settings + editions list, then only the edition you're working on.
+  // (It used to download every edition on every open and after every save — slow once editions filled up.)
+  const [meta, setMeta] = useState(null); // { settings, editions } — editions null = before migration 007
+  const [byEdition, setByEdition] = useState({}); // editionId → that edition's tables
+  const [single, setSingle] = useState(null); // before migration 007: the whole (single) career
   const [editionId, setEditionId] = useState('');
-  const editions = allData?.editions || null; // null = before migration 007 (single career)
+  const editions = meta?.editions || null;
 
   // Pick the edition you were working on last time, otherwise the current one (Leicester).
   useEffect(() => {
@@ -116,53 +120,96 @@ function Dashboard({ api, email, onSignOut }) {
   }
   const edition = editions?.find((e) => e.id === editionId) || null;
 
-  // /admin?player=<id> (the "Edit" link on a player page): open that player in the right edition.
-  const [openPlayerId, setOpenPlayerId] = useState(null);
-  useEffect(() => {
-    if (!allData) return;
-    let id = '';
-    try {
-      id = new URLSearchParams(window.location.search).get('player') || '';
-    } catch {}
-    if (!id) return;
-    const p = allData.players.find((x) => x.id === id);
-    if (p) {
-      if (p.edition_id && editions?.some((e) => e.id === p.edition_id)) chooseEdition(p.edition_id);
-      setOpenPlayerId(id);
-      setTab('Players');
-    }
-    try {
-      window.history.replaceState(null, '', window.location.pathname);
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allData]);
-
-  // Everything below works on the chosen edition only.
-  const data = useMemo(() => {
-    if (!allData) return null;
-    if (!edition) return allData;
-    const d = filterByEdition(allData, edition.id);
-    return edition.is_current ? d : { ...d, settings: editionSettings(allData.settings, edition) };
-  }, [allData, edition]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(TABS[0]);
   const [seasonId, setSeasonId] = useState('');
   const [backupAge, setBackupAge] = useState(0);
   useEffect(() => setBackupAge(daysAgo(readLastBackup())), [tab]);
 
+  const loadSingle = useCallback(async () => {
+    const all = await api.loadAll();
+    setSingle(all);
+    setMeta({ settings: all.settings, editions: null });
+  }, [api]);
+  const loadEdition = useCallback(
+    async (id) => {
+      const d = await api.loadEdition(id);
+      setByEdition((m) => ({ ...m, [id]: d }));
+    },
+    [api]
+  );
+
+  // First: settings + the list of editions
+  useEffect(() => {
+    let stop = false;
+    (async () => {
+      try {
+        const m = await api.loadMeta();
+        if (stop) return;
+        if (!m.editions) await loadSingle();
+        else setMeta(m);
+      } catch (err) {
+        if (!stop) setError(err.message);
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [api, loadSingle]);
+
+  // Then the chosen edition (an edition opened before shows straight away and refreshes in the background)
+  useEffect(() => {
+    if (!editionId) return;
+    loadEdition(editionId).catch((err) => setError(err.message));
+  }, [editionId, loadEdition]);
+
+  // After a save: reload only this edition (+ the small settings/editions list)
+  const hasEditions = !!editions;
   const reload = useCallback(async () => {
     try {
-      const d = await api.loadAll();
-      setData(d);
+      if (!hasEditions) await loadSingle();
+      else {
+        const [m] = await Promise.all([api.loadMeta(), editionId ? loadEdition(editionId) : null]);
+        setMeta(m);
+      }
       setError('');
     } catch (err) {
       setError(err.message);
     }
-  }, [api]);
+  }, [api, hasEditions, editionId, loadEdition, loadSingle]);
 
+  // /admin?player=<id> (the "Edit" link on a player page): open that player in the right edition.
+  const [openPlayerId, setOpenPlayerId] = useState(null);
+  const playerLinkDone = useRef(false);
   useEffect(() => {
-    reload();
-  }, [reload]);
+    if (!meta || playerLinkDone.current) return;
+    playerLinkDone.current = true;
+    let id = '';
+    try {
+      id = new URLSearchParams(window.location.search).get('player') || '';
+      if (id) window.history.replaceState(null, '', window.location.pathname);
+    } catch {}
+    if (!id) return;
+    (async () => {
+      const ed = meta.editions ? await api.playerEdition(id).catch(() => null) : null;
+      if (ed && meta.editions.some((e) => e.id === ed)) chooseEdition(ed);
+      if (ed || !meta.editions) {
+        setOpenPlayerId(id);
+        setTab('Players');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meta]);
+
+  // Everything below works on the chosen edition only.
+  const data = useMemo(() => {
+    if (!meta) return null;
+    if (!meta.editions) return single;
+    const d = byEdition[editionId];
+    if (!d || !edition) return null;
+    const settings = edition.is_current ? meta.settings : editionSettings(meta.settings, edition);
+    return { ...d, settings, editions: meta.editions };
+  }, [meta, single, byEdition, editionId, edition]);
 
   const seasons = useMemo(() => (data ? [...data.seasons].sort((a, b) => b.number - a.number) : []), [data]);
   useEffect(() => {
@@ -348,7 +395,7 @@ function Dashboard({ api, email, onSignOut }) {
 
       {tab === 'Backup' && <BackupPanel api={api} onChanged={reload} edition={edition} />}
 
-      {tab === 'Editions' && editions && <EditionsAdmin editions={editions} allData={allData} api={api} onChanged={reload} onPick={(id) => { chooseEdition(id); setTab('Matches'); }} />}
+      {tab === 'Editions' && editions && <EditionsAdmin editions={editions} api={api} onChanged={reload} onPick={(id) => { chooseEdition(id); setTab('Matches'); }} />}
 
       {tab === 'Site settings' && <SettingsForm api={api} settings={data.settings} onChanged={reload} />}
     </>
