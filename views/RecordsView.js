@@ -296,6 +296,12 @@ export default function RecordsView({ data, base = '', edition = null }) {
           <Kpi value={onLoan.length} label="Out on loan" />
           <Kpi value={sales.length} label="Players sold" />
           <Kpi value={formatMoney(income, model.currency)} label="Transfer income" gold />
+          {model.moves.some((mv) => mv.type === 'bought') && (
+            <>
+              <Kpi value={model.moves.filter((mv) => mv.type === 'bought').length} label="Players bought" />
+              <Kpi value={formatMoney(model.moves.filter((mv) => mv.type === 'bought').reduce((a, mv) => a + Number(mv.fee || 0), 0), model.currency)} label="Money spent" />
+            </>
+          )}
           <Kpi value={byCountry.length} label="Countries in squad" />
         </div>
         <div className="grid grid-2">
@@ -322,6 +328,12 @@ export default function RecordsView({ data, base = '', edition = null }) {
             format={(v) => v}
             empty="Nobody has been sold yet."
           />
+          {crowd.sellers.length > 0 && (
+            <RankList
+              title="Clubs we bought players from"
+              rows={crowd.sellers.map((e) => ({ ...e, href: clubHref(e.label), sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}` }))}
+            />
+          )}
           <RankList
             title="Clubs that loaned our players"
             rows={crowd.loanClubs.map((e) => ({ ...e, href: clubHref(e.label), sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}` }))}

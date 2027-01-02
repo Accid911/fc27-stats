@@ -1,4 +1,4 @@
-import { buildModel, playerStats, statusText } from '@/lib/data';
+import { buildModel, playerStats, statusText, playerOrigin } from '@/lib/data';
 import { countryHref } from '@/lib/links';
 import PlayersTable from '@/components/PlayersTable';
 import DemoNotice from '@/components/DemoNotice';
@@ -13,6 +13,8 @@ export default function PlayersView({ data, base = '', edition = null }) {
     statusKey: model.statusById[p.id]?.status || 'squad',
     joinedNo: p.joined?.season.number ?? null,
     countryHref: countryHref(p.country),
+    isRegen: p.origin === 'regen',
+    isBack: !!playerOrigin(model, p.id).boughtBack,
     joined: undefined,
   }));
 

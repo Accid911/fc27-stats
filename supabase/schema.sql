@@ -1,4 +1,4 @@
--- FC27 Leicester City Youth Career — Supabase schema (fresh install, includes migrations up to 011)
+-- FC27 Leicester City Youth Career — Supabase schema (fresh install, includes migrations up to 012)
 -- Run once in Supabase → SQL Editor → New query → Run.
 -- Already have a database? Run the files in migrations/ you haven't run yet, in order.
 
@@ -539,4 +539,27 @@ end $$;
 
 revoke execute on function save_match(jsonb, jsonb) from public, anon;
 grant execute on function save_match(jsonb, jsonb) to authenticated;
+
+-- ───────────────────────── Buying players (012) ─────────────────────────
+-- 1. A new kind of transfer: "bought" (a regen, or buying back one of our former players)
+do $$
+declare c record;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'player_moves'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%loan_return%'
+  loop
+    execute format('alter table player_moves drop constraint %I', c.conname);
+  end loop;
+  alter table player_moves add constraint player_moves_type_check
+    check (type in ('sold', 'loan', 'loan_return', 'released', 'bought'));
+end $$;
+
+-- 2. Where a player came from: the academy (every existing player) or a regen
+alter table players add column if not exists origin text not null default 'academy';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'players_origin_check') then
+    alter table players add constraint players_origin_check check (origin in ('academy', 'regen'));
+  end if;
+end $$;
 

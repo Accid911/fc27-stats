@@ -44,7 +44,7 @@ export default async function AboutPage() {
       <h2>The challenge</h2>
       <ul>
         <li><b>One club:</b> the whole career is played with {club}.</li>
-        <li><b>Academy players only:</b> the squad is built from youth academy players, who grow up together over the seasons.</li>
+        <li><b>Academy players only:</b> the squad is built from youth academy players, who grow up together over the seasons. The only players that can be bought are <b>regens</b> (new players the game creates when a real player retires) and <b>our own former players</b>, bought back after being sold or released.</li>
         <li><b>Kit numbers by the viewers:</b> every episode a viewer gets to pick the shirt number of one player. The player page shows the number and who picked it.</li>
         <li><b>Scouting by the viewers:</b> every few in-game months the viewers choose which country to scout. Each season page lists the countries, who suggested them and which players were found there.</li>
         <li><b>Players move on:</b> when a youngster is sold, loaned out or released, you’ll find it under <Link href="/players#transfers">Transfers &amp; loans</Link> on the Players page, with the club (and the fee for a sale, or the length of a loan).</li>

@@ -103,6 +103,7 @@ h3 { font-size: 18px; font-weight: 700; }
 .badge.gold { color: var(--gold); border-color: #4d4220; background: #221e0f; }
 .badge.green { color: var(--win); border-color: #1d4a31; background: #0e2016; }
 .badge.blue { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+.badge.purple { color: #c4a7ff; border-color: #43346b; background: #1c1630; }
 
 .result { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font-weight: 700; font-size: 12px; color: #0b0f0d; }
 .result.W { background: var(--win); }

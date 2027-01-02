@@ -3,8 +3,7 @@ import { clubHref, countryHref, viewerHref } from '@/lib/links';
 import { notFound } from 'next/navigation';
 import {
   buildModel, playerStats, seasonLabel, statusText, formatMoney, moveFee, fixtureText, loanLengthLabel, momentLabel, momentShort, overallSummary,
-  STATUS_BADGE, MOVE_LABEL,
-} from '@/lib/data';
+  STATUS_BADGE, MOVE_LABEL, moveLabel, playerOrigin, playerSpells } from '@/lib/data';
 import OverallChart from '@/components/OverallChart';
 import AdminEditLink from '@/components/AdminEditLink';
 import RatingChart from '@/components/RatingChart';
@@ -74,6 +73,11 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
   }));
   const scouted = model.scoutingById[player.scouting_id] || null;
 
+  // regen / bought back, and his spells at the club
+  const origin = playerOrigin(model, id);
+  const spells = playerSpells(model, id);
+  const fee = (mv) => (moveFee(mv) != null ? ` for ${formatMoney(moveFee(mv), model.currency)}` : '');
+
   const kpis = [
     ...(ovr ? [['Overall', ovr.latest.ovr]] : []),
     ['Apps', all.apps],
@@ -104,6 +108,8 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
       </h1>
       <div className="row" style={{ marginTop: 12 }}>
         <span className={`badge ${STATUS_BADGE[st.status]}`}>{statusText(st)}</span>
+        {origin.regen && <span className="badge purple">Regen</span>}
+        {origin.boughtBack && <span className="badge purple">Bought back</span>}
         {all.hatTricks > 0 && <span className="badge gold">{all.hatTricks} hat-trick{all.hatTricks > 1 ? 's' : ''}</span>}
         <AdminEditLink href={`/admin?player=${encodeURIComponent(id)}`} label="✎ Edit player, transfers & loans" />
       </div>
@@ -111,6 +117,32 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
         <p className="kit-credit">
           #{player.kit_number} picked by <Link className="name-link" href={viewerHref(player.kit_chosen_by)}><b>{player.kit_chosen_by}</b></Link>
           {player.kit_chosen_episode ? <> in episode {player.kit_chosen_episode}</> : null}
+        </p>
+      )}
+      {origin.regen && origin.bought && (
+        <p className="kit-credit">
+          Regen · bought from {origin.bought.club ? <Link className="name-link" href={clubHref(origin.bought.club)}><b>{origin.bought.club}</b></Link> : 'another club'}
+          {fee(origin.bought)}
+          {origin.bought.season ? <> in {seasonLabel(origin.bought.season)}</> : null}
+        </p>
+      )}
+      {origin.boughtBack && (
+        <p className="kit-credit">
+          Bought back from {origin.boughtBack.club ? <Link className="name-link" href={clubHref(origin.boughtBack.club)}><b>{origin.boughtBack.club}</b></Link> : 'another club'}
+          {fee(origin.boughtBack)}
+          {origin.boughtBack.season ? <> in {seasonLabel(origin.boughtBack.season)}</> : null}
+        </p>
+      )}
+      {spells.length > 1 && (
+        <p className="kit-credit">
+          Spells at the club:{' '}
+          {spells.map((sp, i) => (
+            <span key={i}>
+              {i ? ' · ' : ''}
+              <b>{['First', 'Second', 'Third', 'Fourth', 'Fifth'][i] || `${i + 1}th`}</b>{' '}
+              {sp.from ? `S${sp.from.number}` : '?'}–{sp.to ? `S${sp.to.number}` : 'now'}
+            </span>
+          ))}
         </p>
       )}
       {scouted && (
@@ -194,7 +226,7 @@ export default function PlayerView({ data, id, base = '', edition = null, fullLo
                       <td>{mv.season ? seasonLabel(mv.season) : '—'}</td>
                       <td className="muted">{mv.moved_on || '—'}</td>
                       <td style={{ fontWeight: 600 }}>
-                        {MOVE_LABEL[mv.type]}
+                        {moveLabel(mv)}
                         {mv.type === 'loan' && mv.loan_length ? <span className="muted" style={{ fontWeight: 400 }}> · {loanLengthLabel(mv.loan_length)}</span> : null}
                       </td>
                       <td>{mv.club ? <Link href={clubHref(mv.club)}>{mv.club}</Link> : '—'}</td>

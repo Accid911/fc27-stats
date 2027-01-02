@@ -3,8 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   buildModel, formatMoney, loanLengthLabel, momentLabel, moveFee, parseMoney, seasonLabel, statusText,
-  LOAN_LENGTHS, MOVE_LABEL, OVR_MOMENTS, STATUS_BADGE, STATUS_LABEL,
-} from '@/lib/data';
+  LOAN_LENGTHS, MOVE_LABEL, OVR_MOMENTS, STATUS_BADGE, STATUS_LABEL, moveLabel } from '@/lib/data';
 import { COUNTRIES, POSITIONS, capitalizeName, positionOrder } from '@/lib/constants';
 
 const STATUS_ORDER = { squad: 0, loan: 1, sold: 2, released: 3 };
@@ -112,7 +111,7 @@ export default function PlayersAdmin({ data, api, onChanged, edition = null, ope
                 return (
                   <tr key={p.id}>
                     <td className="num muted">{p.kit_number ?? '—'}</td>
-                    <td style={{ fontWeight: 600 }}>{p.name}</td>
+                    <td style={{ fontWeight: 600 }}>{p.name}{p.origin === 'regen' && <span className="badge purple" style={{ marginLeft: 8 }}>Regen</span>}</td>
                     <td>{p.position || '—'}</td>
                     <td>{p.country || '—'}</td>
                     <td className="muted">
@@ -136,7 +135,7 @@ export default function PlayersAdmin({ data, api, onChanged, edition = null, ope
 function QuickAdd({ api, onChanged, model, edition }) {
   const seasons = model.seasons;
   const latest = seasons[seasons.length - 1];
-  const blank = { name: '', kit: '', position: 'ST', country: '', joined_season_id: latest?.id || '', scouting_id: '', ovr: '', ep: '' };
+  const blank = { name: '', kit: '', position: 'ST', country: '', joined_season_id: latest?.id || '', scouting_id: '', ovr: '', ep: '', origin: 'academy', club: '', fee: '', moved_on: '' };
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -149,6 +148,10 @@ function QuickAdd({ api, onChanged, model, edition }) {
     if (Number.isNaN(parseKit(f.kit))) return setError('Kit numbers go from 1 to 99 (or leave it empty).');
     if (Number.isNaN(parseOvr(f.ovr))) return setError('An overall rating goes from 1 to 99 (or leave it empty).');
     if (f.ep && parseOvr(f.ovr) == null) return setError('Fill in his overall too — the episode is saved together with the overall when signed.');
+    const regen = f.origin === 'regen';
+    const fee = regen ? parseMoney(f.fee) : null;
+    if (regen && !f.club.trim()) return setError('Enter the club he was bought from.');
+    if (regen && Number.isNaN(fee)) return setError('Fee not understood — try e.g. 12.5m, 850k or 1200000.');
     setBusy(true);
     setError('');
     try {
@@ -159,8 +162,20 @@ function QuickAdd({ api, onChanged, model, edition }) {
         country: capitalizeName(f.country.trim()) || null,
         joined_season_id: f.joined_season_id || null,
         ...(f.scouting_id ? { scouting_id: f.scouting_id } : {}),
+        // regens (migration 012) — only sent for a regen, so the form still works before 012
+        ...(regen ? { origin: 'regen' } : {}),
         ...(edition ? { edition_id: edition.id } : {}),
       });
+      // a regen is bought: his purchase goes in the transfer history
+      if (regen && created?.id)
+        await api.save('player_moves', {
+          player_id: created.id,
+          type: 'bought',
+          club: f.club.trim(),
+          fee: fee ?? null,
+          season_id: f.joined_season_id || null,
+          moved_on: f.moved_on || null,
+        });
       // overall when signed (migration 011)
       if (parseOvr(f.ovr) != null && created?.id)
         await api.save('player_overalls', {
@@ -201,7 +216,27 @@ function QuickAdd({ api, onChanged, model, edition }) {
           <input list="dl-countries" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} autoComplete="off" />
           <datalist id="dl-countries">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
         </label>
-        <JoinedSelect seasons={seasons} value={f.joined_season_id} onChange={(v) => setF({ ...f, joined_season_id: v })} />
+        <label>
+          How did he join?
+          <select value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })}>
+            <option value="academy">Academy</option>
+            <option value="regen">Regen (bought)</option>
+          </select>
+        </label>
+        <JoinedSelect seasons={seasons} value={f.joined_season_id} onChange={(v) => setF({ ...f, joined_season_id: v })} label={f.origin === 'regen' ? 'Bought in' : undefined} />
+        {f.origin === 'regen' && (
+          <>
+            <label>Bought from *<input value={f.club} onChange={(e) => setF({ ...f, club: e.target.value })} autoComplete="off" /></label>
+            <label>
+              Transfer fee
+              <input value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} placeholder="e.g. 12.5m or 850k" inputMode="decimal" />
+              <span style={{ fontSize: 12, color: Number.isNaN(parseMoney(f.fee)) ? 'var(--loss)' : 'var(--muted)' }}>
+                {f.fee ? (Number.isNaN(parseMoney(f.fee)) ? 'Not understood' : `= ${formatMoney(parseMoney(f.fee), model.currency)}`) : ' '}
+              </span>
+            </label>
+            <label>Date (optional)<input type="date" value={f.moved_on} onChange={(e) => setF({ ...f, moved_on: e.target.value })} /></label>
+          </>
+        )}
         <ScoutingSelect model={model} value={f.scouting_id} onChange={(v) => setF({ ...f, scouting_id: v })} />
         <label>
           Overall when signed (1–99)
@@ -235,6 +270,7 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
     country: player.country || '',
     joined_season_id: player.joined_season_id || '',
     scouting_id: player.scouting_id || '',
+    origin: player.origin || 'academy',
   });
   const [action, setAction] = useState(null); // 'sold' | 'loan' | 'loan_return' | 'released'
   const [editingMove, setEditingMove] = useState(null); // a move from the history being edited
@@ -264,6 +300,8 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
         joined_season_id: f.joined_season_id || null,
         // scouting trip (migration 011) — only sent when set or previously set
         ...(f.scouting_id || player.scouting_id ? { scouting_id: f.scouting_id || null } : {}),
+        // origin (migration 012) — only sent when changed
+        ...(f.origin !== (player.origin || 'academy') ? { origin: f.origin } : {}),
       });
       await onChanged();
       setMsg('Details saved ✓');
@@ -275,7 +313,7 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
   }
 
   async function removeMove(mv) {
-    if (!window.confirm(`Remove “${MOVE_LABEL[mv.type]}${mv.club ? ` – ${mv.club}` : ''}” from the history?`)) return;
+    if (!window.confirm(`Remove “${moveLabel(mv)}${mv.club ? ` – ${mv.club}` : ''}” from the history?`)) return;
     try {
       await api.remove('player_moves', mv.id);
       await onChanged();
@@ -300,7 +338,7 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
       ? [['sold', 'Sell'], ['loan', 'Loan out'], ['released', 'Release']]
       : st.status === 'loan'
         ? [['loan_return', 'Back from loan'], ['sold', 'Sell (permanent)'], ['released', 'Release']]
-        : [];
+        : [['bought', 'Buy back']]; // sold or released: he can be bought back
 
   return (
     <>
@@ -338,6 +376,13 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
           </label>
           <JoinedSelect seasons={model.seasons} value={f.joined_season_id} onChange={(v) => setF({ ...f, joined_season_id: v })} />
           <ScoutingSelect model={model} value={f.scouting_id} onChange={(v) => setF({ ...f, scouting_id: v })} />
+          <label>
+            Origin
+            <select value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })}>
+              <option value="academy">Academy</option>
+              <option value="regen">Regen</option>
+            </select>
+          </label>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn" disabled={busy}>Save details</button>
@@ -349,6 +394,11 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
 
       <div className="card" style={{ marginTop: 16 }}>
         <h3 style={{ marginBottom: 12 }}>Transfers &amp; loans</h3>
+        {(st.status === 'sold' || st.status === 'released') && (
+          <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>
+            {player.name} has {st.status === 'sold' ? `been sold${st.move?.club ? ` to ${st.move.club}` : ''}` : 'been released'}. Buy him back, or remove that entry from the history below to undo it.
+          </p>
+        )}
         {actions.length > 0 ? (
           <div className="row">
             {actions.map(([type, label]) => (
@@ -369,7 +419,8 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
             type={action}
             model={model}
             player={player}
-            lastLoanClub={st.status === 'loan' ? st.move?.club : ''}
+            lastLoanClub={st.status === 'loan' || st.status === 'sold' ? st.move?.club : ''}
+            leftMove={st.status === 'sold' || st.status === 'released' ? st.move : null}
             api={api}
             onDone={async (text) => {
               await onChanged();
@@ -406,7 +457,7 @@ function PlayerPanel({ model, player, api, onChanged, onClose }) {
                 <tr key={mv.id} style={editingMove?.id === mv.id ? { background: 'var(--surface-2)' } : undefined}>
                   <td>{mv.season ? seasonLabel(mv.season) : '—'}</td>
                   <td className="muted">{mv.moved_on || '—'}</td>
-                  <td style={{ fontWeight: 600 }}>{MOVE_LABEL[mv.type]}{mv.loan_length ? <span className="muted" style={{ fontWeight: 400 }}> · {loanLengthLabel(mv.loan_length)}</span> : null}</td>
+                  <td style={{ fontWeight: 600 }}>{moveLabel(mv)}{mv.loan_length ? <span className="muted" style={{ fontWeight: 400 }}> · {loanLengthLabel(mv.loan_length)}</span> : null}</td>
                   <td>{mv.club || '—'}</td>
                   <td className="num">{moveFee(mv) != null ? formatMoney(moveFee(mv), model.currency) : '—'}</td>
                   <td className="muted" style={{ whiteSpace: 'normal' }}>{mv.notes || ''}</td>
@@ -435,10 +486,11 @@ const MOVE_COPY = {
   loan: { title: 'Loan out', club: 'Loaned to *', fee: null, button: 'Confirm loan' },
   loan_return: { title: 'Back from loan', club: 'Returning from', fee: null, button: 'Confirm return' },
   released: { title: 'Release player', club: 'Joined (optional)', fee: null, button: 'Confirm release' },
+  bought: { title: 'Buy back', club: 'Bought from *', fee: 'Transfer fee', button: 'Confirm purchase' },
 };
 
 // New move (type from the button) or, with `initial`, editing a move from the history.
-function MoveForm({ type: type0, initial = null, model, player, lastLoanClub, api, onDone, onCancel }) {
+function MoveForm({ type: type0, initial = null, model, player, lastLoanClub, leftMove = null, api, onDone, onCancel }) {
   const editing = !!initial;
   const [type, setType] = useState(type0);
   const copy = MOVE_COPY[type];
@@ -456,7 +508,7 @@ function MoveForm({ type: type0, initial = null, model, player, lastLoanClub, ap
       : {
           season_id: latest?.id || '',
           moved_on: '',
-          club: type0 === 'loan_return' ? lastLoanClub || '' : '',
+          club: type0 === 'loan_return' || type0 === 'bought' ? lastLoanClub || '' : '',
           fee: '',
           loan_length: '',
           notes: '',
@@ -469,7 +521,15 @@ function MoveForm({ type: type0, initial = null, model, player, lastLoanClub, ap
 
   async function submit(e) {
     e.preventDefault();
-    if ((type === 'sold' || type === 'loan') && !f.club.trim()) return setError('Enter the club.');
+    if ((type === 'sold' || type === 'loan' || type === 'bought') && !f.club.trim()) return setError('Enter the club.');
+    // a buy-back can't be before he left
+    if (type === 'bought' && leftMove) {
+      const chosen = model.seasonById[f.season_id];
+      if (chosen && leftMove.season && chosen.number < leftMove.season.number)
+        return setError(`He left in ${seasonLabel(leftMove.season)} — the buy-back can't be in an earlier season.`);
+      if (f.moved_on && leftMove.moved_on && f.moved_on < leftMove.moved_on)
+        return setError(`He left on ${leftMove.moved_on} — the buy-back can't be earlier.`);
+    }
     if (feeInvalid) return setError('Fee not understood — try e.g. 12.5m, 850k or 1200000.');
     setBusy(true);
     setError('');
@@ -656,10 +716,10 @@ function OverallsCard({ model, player, api, onChanged }) {
   );
 }
 
-function JoinedSelect({ seasons, value, onChange }) {
+function JoinedSelect({ seasons, value, onChange, label = 'Joined the first team' }) {
   return (
     <label>
-      Joined the first team
+      {label}
       <select value={value || ''} onChange={(e) => onChange(e.target.value)}>
         <option value="">—</option>
         {[...seasons].reverse().map((s) => <option key={s.id} value={s.id}>{seasonLabel(s)}</option>)}

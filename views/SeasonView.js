@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { clubHref, countryHref, viewerHref } from '@/lib/links';
 import Link from 'next/link';
-import { buildModel, teamRecord, leagueTable, playerStats, ordinal, seasonLabel, formatMoney, moveFee, MOVE_LABEL, seasonHonours, seasonPlayoff, loanLengthLabel, squadOverallBySeason } from '@/lib/data';
+import { buildModel, teamRecord, leagueTable, playerStats, ordinal, seasonLabel, formatMoney, moveFee, MOVE_LABEL, seasonHonours, seasonPlayoff, loanLengthLabel, squadOverallBySeason, moveLabel } from '@/lib/data';
 import SortableTable from '@/components/SortableTable';
 import MatchTable from '@/components/MatchTable';
 import DemoNotice from '@/components/DemoNotice';
@@ -216,6 +216,17 @@ export default function SeasonView({ data, id, base = '', edition = null }) {
       {moves.length > 0 && (
         <section className="section">
           <h2>Transfers &amp; loans</h2>
+          {moves.some((mv) => mv.type === 'bought') && (() => {
+            const inc = moves.filter((mv) => mv.type === 'sold').reduce((a, mv) => a + Number(mv.fee || 0), 0);
+            const out = moves.filter((mv) => mv.type === 'bought').reduce((a, mv) => a + Number(mv.fee || 0), 0);
+            const net = inc - out;
+            return (
+              <p className="muted" style={{ marginTop: -6 }}>
+                Income <b>{formatMoney(inc, model.currency)}</b> · spent <b>{formatMoney(out, model.currency)}</b> · net{' '}
+                <b style={{ color: net >= 0 ? 'var(--win)' : 'var(--loss)' }}>{net < 0 ? '−' : '+'}{formatMoney(Math.abs(net), model.currency)}</b>
+              </p>
+            );
+          })()}
           <div className="card pad-0">
             <div className="table-wrap">
               <table>
@@ -224,7 +235,7 @@ export default function SeasonView({ data, id, base = '', edition = null }) {
                   {moves.map((mv) => (
                     <tr key={mv.id}>
                       <td><Link href={`${base}/players/${mv.player_id}`}>{mv.player.name}</Link></td>
-                      <td>{MOVE_LABEL[mv.type]}{mv.type === 'loan' && mv.loan_length ? <span className="muted"> · {loanLengthLabel(mv.loan_length)}</span> : null}</td>
+                      <td>{moveLabel(mv)}{mv.type === 'loan' && mv.loan_length ? <span className="muted"> · {loanLengthLabel(mv.loan_length)}</span> : null}</td>
                       <td>{mv.club ? <Link href={clubHref(mv.club)}>{mv.club}</Link> : '—'}</td>
                       <td className="num">{moveFee(mv) != null ? formatMoney(moveFee(mv), model.currency) : '—'}</td>
                     </tr>

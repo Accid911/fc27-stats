@@ -38,12 +38,16 @@ export default async function AllTimePage() {
     return { edition, model, stats, honours, rec, seasonBests, crowd, income: transferIncome(model) };
   });
   const crowd = Object.fromEntries(
-    ['buyers', 'loanClubs', 'scouted', 'nationalities', 'kitPickers', 'scoutPickers'].map((k) => [k, mergeRanked(rows.map((r) => r.crowd[k]))])
+    ['buyers', 'sellers', 'loanClubs', 'scouted', 'nationalities', 'kitPickers', 'scoutPickers'].map((k) => [k, mergeRanked(rows.map((r) => r.crowd[k]))])
   );
   const currency = rows[0]?.model.currency || '£';
   const money = (v) => formatMoney(v, currency);
   const totalIncome = rows.reduce((a, r) => a + r.income.income, 0);
   const totalSold = rows.reduce((a, r) => a + r.income.sold, 0);
+  const totalSpent = rows.reduce((a, r) => a + r.income.spent, 0);
+  const totalBought = rows.reduce((a, r) => a + r.income.bought, 0);
+  const anyBought = totalBought > 0;
+  const signed = (v) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${money(Math.abs(v))}`;
   const where = (e) => (rows.length > 1 && e.editions?.length ? ` · ${e.editions.join(', ')}` : '');
 
   const all = rows.flatMap((r) => r.stats).filter((p) => p.apps > 0);
@@ -189,13 +193,13 @@ export default async function AllTimePage() {
       </section>
 
       <section className="section">
-        <h2>Transfer income per edition</h2>
+        <h2>{anyBought ? 'Transfers per edition' : 'Transfer income per edition'}</h2>
         <div className="card pad-0">
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Edition</th><th className="num">Players sold</th><th className="num">Income</th><th>Record sale</th></tr></thead>
+              <thead><tr><th>Edition</th><th className="num">Players sold</th><th className="num">Income</th>{anyBought && <><th className="num">Bought</th><th className="num">Spent</th><th className="num">Net</th></>}<th>Record sale</th></tr></thead>
               <tbody>
-                {[...rows].filter((r) => r.model.seasons.length || r.income.sold).sort((a, b) => b.income.income - a.income.income || a.edition.number - b.edition.number).map(({ edition, income }) => (
+                {[...rows].filter((r) => r.model.seasons.length || r.income.sold || r.income.bought).sort((a, b) => b.income.income - a.income.income || a.edition.number - b.edition.number).map(({ edition, income }) => (
                   <tr key={edition.id}>
                     <td>
                       <Link href={editionPath(edition)} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -205,6 +209,13 @@ export default async function AllTimePage() {
                     </td>
                     <td className="num">{income.sold}</td>
                     <td className="num" style={{ fontWeight: 700 }}>{income.sold ? money(income.income) : '—'}</td>
+                    {anyBought && (
+                      <>
+                        <td className="num">{income.bought}</td>
+                        <td className="num">{income.bought ? money(income.spent) : '—'}</td>
+                        <td className="num" style={{ fontWeight: 700 }}>{income.sold || income.bought ? signed(income.net) : '—'}</td>
+                      </>
+                    )}
                     <td className="muted">
                       {income.record ? (
                         <>
@@ -218,6 +229,13 @@ export default async function AllTimePage() {
                   <td style={{ fontWeight: 700 }}>All editions</td>
                   <td className="num" style={{ fontWeight: 700 }}>{totalSold}</td>
                   <td className="num" style={{ fontWeight: 700, color: 'var(--gold)' }}>{money(totalIncome)}</td>
+                  {anyBought && (
+                    <>
+                      <td className="num" style={{ fontWeight: 700 }}>{totalBought}</td>
+                      <td className="num" style={{ fontWeight: 700 }}>{money(totalSpent)}</td>
+                      <td className="num" style={{ fontWeight: 700, color: 'var(--gold)' }}>{signed(totalIncome - totalSpent)}</td>
+                    </>
+                  )}
                   <td></td>
                 </tr>
               </tbody>
@@ -234,6 +252,12 @@ export default async function AllTimePage() {
             rows={crowd.buyers.map((e) => ({ ...e, href: clubHref(e.label), sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}${where(e)}` }))}
             empty="Nobody has been sold yet."
           />
+          {crowd.sellers.length > 0 && (
+            <RankList
+              title="Clubs we bought players from"
+              rows={crowd.sellers.map((e) => ({ ...e, href: clubHref(e.label), sub: `${shortList(e.players.map((p) => p.name))}${e.fee ? ` · ${money(e.fee)}` : ''}${where(e)}` }))}
+            />
+          )}
           <RankList
             title="Clubs that loaned our players"
             rows={crowd.loanClubs.map((e) => ({ ...e, href: clubHref(e.label), sub: `${plural(e.value, 'loan spell')} · ${shortList(e.players.map((p) => p.name))}${where(e)}` }))}

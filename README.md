@@ -45,6 +45,7 @@ Already have a database? Run the migration files you haven't run yet, in order, 
 8. [`009-kit-numbers.sql`](supabase/migrations/009-kit-numbers.sql) — kit numbers for players (optional per player)
 9. [`010-viewer-credit.sql`](supabase/migrations/010-viewer-credit.sql) — who picked a kit number and in which episode
 10. [`011-scouting-subs-overall.sql`](supabase/migrations/011-scouting-subs-overall.sql) — scouting trips (country + viewer who suggested it, players can be linked to a trip), episode number per match, substitutions (came on / came off, with the minute), loan length (short / 1 year / 2 years) and overall ratings over time. Only adds things; existing data stays as it is.
+11. [`012-buying-players.sql`](supabase/migrations/012-buying-players.sql) — buying players: a "Bought" transfer type (regens, buying back former players) and each player's origin (academy or regen). Only adds things; existing players become "academy".
 
 ## 3. Set up Supabase (the database)
 
@@ -94,6 +95,10 @@ Admin → **Editions** → **Details** on the edition → tick **Public — ever
 ## Clubs, countries & viewers
 
 Calculated automatically from what you already enter, per edition (Records page) and for all editions together (all-time page): clubs that bought or loaned our players, countries scouted (the all-time page lists every one), where the players come from, and the viewers with the most kit numbers picked and countries scouted. Club names and viewer names are matched case-insensitively (“@Kev” = “kev”), so type them the same way each time. The all-time page also shows the transfer income of every edition.
+
+## Buying players
+
+SparringDK can only buy **regens** and **his own former players**. In the admin: Add player → **How did he join? → Regen (bought)** (club, fee, season, date), or open a sold/released player → **Buy back** (club pre-filled with where he went). Purchases show up in the transfer history, on the player page (Regen / Bought back badge, spells at the club), in money spent and net transfer balance (Players, Records, season and all-time pages) and on club pages ("players we bought from them").
 
 ## Club, viewer and country pages
 

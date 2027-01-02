@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { clubHref } from '@/lib/links';
-import { formatMoney, seasonLabel, MOVE_LABEL, statusText, moveFee, loanLengthLabel } from '@/lib/data';
+import { formatMoney, seasonLabel, MOVE_LABEL, statusText, moveFee, loanLengthLabel, moveLabel } from '@/lib/data';
 import { Kpi } from '@/components/StatCards';
 import TransfersTable from '@/components/TransfersTable';
 import { positionOrder } from '@/lib/constants';
 
-const TYPE_BADGE = { sold: 'gold', loan: 'blue', loan_return: 'green', released: '' };
+const TYPE_BADGE = { sold: 'gold', loan: 'blue', loan_return: 'green', released: '', bought: 'purple' };
 
 // Transfers & loans overview (shown at the bottom of the Players page).
 export default function TransfersSection({ model, data, base = '' }) {
@@ -13,6 +13,8 @@ export default function TransfersSection({ model, data, base = '' }) {
   const sales = model.moves.filter((mv) => mv.type === 'sold');
   const income = sales.reduce((a, mv) => a + Number(mv.fee || 0), 0);
   const loans = model.moves.filter((mv) => mv.type === 'loan').length;
+  const buys = model.moves.filter((mv) => mv.type === 'bought');
+  const spent = buys.reduce((a, mv) => a + Number(mv.fee || 0), 0);
   // plain rows for the sortable table (oldest move = order 0)
   const rows = model.moves.map((mv, i) => {
     const fee = moveFee(mv);
@@ -27,7 +29,7 @@ export default function TransfersSection({ model, data, base = '' }) {
       playerHref: `${base}/players/${mv.player_id}`,
       pos: mv.player.position || '',
       posOrder: mv.player.position ? positionOrder(mv.player.position) : null,
-      what: mv.type === 'loan' && mv.loan_length ? `${MOVE_LABEL[mv.type]} (${loanLengthLabel(mv.loan_length).replace(/ loan$/, '')})` : MOVE_LABEL[mv.type],
+      what: mv.type === 'loan' && mv.loan_length ? `${MOVE_LABEL[mv.type]} (${loanLengthLabel(mv.loan_length).replace(/ loan$/, '')})` : moveLabel(mv),
       badge: TYPE_BADGE[mv.type],
       club: mv.club || '',
       clubHref: clubHref(mv.club),
@@ -44,6 +46,9 @@ export default function TransfersSection({ model, data, base = '' }) {
       <div className="grid grid-kpi">
         <Kpi value={sales.length} label="Players sold" />
         <Kpi value={formatMoney(income, model.currency)} label="Transfer income" gold />
+        {buys.length > 0 && <Kpi value={buys.length} label="Players bought" />}
+        {buys.length > 0 && <Kpi value={formatMoney(spent, model.currency)} label="Money spent" />}
+        {buys.length > 0 && <Kpi value={`${income - spent < 0 ? '−' : '+'}${formatMoney(Math.abs(income - spent), model.currency)}`} label="Net transfer balance" gold />}
         <Kpi value={loans} label="Loan spells" />
         <Kpi value={onLoan.length} label="Out on loan now" />
       </div>
