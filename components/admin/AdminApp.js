@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getSupabase, demoAllowed } from '@/lib/supabase';
+import { getSupabase, demoAllowed, connectionMessage } from '@/lib/supabase';
 import { makeApi } from '@/lib/admin-api';
 import { seasonLabel } from '@/lib/data';
 import { COUNTRIES, CUPS, CURRENCIES, LEAGUES } from '@/lib/constants';
@@ -17,17 +17,38 @@ import { setAdminCookie, clearAdminCookie } from '@/lib/admin-cookie';
 
 const TABS = ['Matches', 'Players', 'Seasons', 'Scouting', 'Other trophies', 'Editions', 'Backup', 'Site settings'];
 const EDITION_KEY = 'fc27-admin-edition';
+const ACCESS_KEY = 'fc27-admin-ok'; // sessionStorage: this signed-in user was already confirmed as admin in this tab
+
+// Gives up on a promise after `ms` (the database or the login service not answering).
+function withTimeout(promise, ms, what) {
+  let t;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(t)), // works for query builders too (they are only "thenable")
+    new Promise((_, reject) => {
+      t = setTimeout(() => reject(new Error(`${what} took too long`)), ms);
+    }),
+  ]);
+}
+const niceError = (err) => connectionMessage(err?.message) || err?.message || String(err);
 
 export default function AdminApp() {
   const sb = getSupabase();
   const [session, setSession] = useState(undefined); // undefined = loading
-  const [isAdmin, setIsAdmin] = useState(null);
+  const [sessionError, setSessionError] = useState('');
+  // access: 'checking' | 'ok' | 'denied' | 'error'
+  const [access, setAccess] = useState('checking');
+  const [accessError, setAccessError] = useState('');
   const api = useMemo(() => makeApi(sb), [sb]);
 
   useEffect(() => {
     if (!sb) return setSession(null);
-    sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    withTimeout(sb.auth.getSession(), 20000, 'Signing in')
+      .then(({ data }) => setSession(data.session))
+      .catch((err) => setSessionError(niceError(err)));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      if (s) setSessionError('');
+    });
     return () => data.subscription.unsubscribe();
   }, [sb]);
 
@@ -38,19 +59,60 @@ export default function AdminApp() {
     else clearAdminCookie();
   }, [sb, session]);
 
+  // Is this user an admin? Asked once per user (not again at every hourly token refresh).
+  // Already confirmed in this tab → the admin opens straight away and is re-checked quietly.
+  const userId = session?.user?.id || null;
+  const checkAccess = useCallback(
+    async (quiet = false) => {
+      if (!sb || !userId) return;
+      if (!quiet) {
+        setAccess('checking');
+        setAccessError('');
+      }
+      try {
+        const { data, error } = await withTimeout(sb.rpc('is_admin'), 20000, 'Checking access');
+        if (error) throw new Error(error.message);
+        const ok = data === true;
+        setAccess(ok ? 'ok' : 'denied');
+        try {
+          if (ok) sessionStorage.setItem(ACCESS_KEY, userId);
+          else sessionStorage.removeItem(ACCESS_KEY);
+        } catch {}
+      } catch (err) {
+        if (!quiet) {
+          setAccess('error');
+          setAccessError(niceError(err));
+        }
+      }
+    },
+    [sb, userId]
+  );
   useEffect(() => {
-    if (!sb || !session) return setIsAdmin(null);
-    sb.rpc('is_admin').then(({ data, error }) => setIsAdmin(!error && data === true));
-  }, [sb, session]);
+    if (!userId) return;
+    let known = false;
+    try {
+      known = sessionStorage.getItem(ACCESS_KEY) === userId;
+    } catch {}
+    if (known) {
+      setAccess('ok');
+      checkAccess(true);
+    } else checkAccess();
+  }, [userId, checkAccess]);
 
   if (!sb && !demoAllowed) {
     return <div className="error">The database isn’t connected — check the Supabase environment variables on Vercel, then redeploy.</div>;
   }
   if (!sb) return <Dashboard api={api} />;
+  if (sessionError && session === undefined) {
+    return <ProblemCard title="Couldn’t load your login" message={sessionError} onRetry={() => window.location.reload()} />;
+  }
   if (session === undefined) return <p className="muted">Loading…</p>;
   if (!session) return <Login sb={sb} />;
-  if (isAdmin === null) return <p className="muted">Checking access…</p>;
-  if (!isAdmin) {
+  if (access === 'checking') return <p className="muted">Checking access…</p>;
+  if (access === 'error') {
+    return <ProblemCard title="Couldn’t check your access" message={accessError} onRetry={() => checkAccess()} onSignOut={() => sb.auth.signOut()} />;
+  }
+  if (access === 'denied') {
     return (
       <div className="card" style={{ maxWidth: 480 }}>
         <h2>No edit access</h2>
@@ -64,6 +126,22 @@ export default function AdminApp() {
   return <Dashboard api={api} email={session.user.email} onSignOut={() => sb.auth.signOut()} />;
 }
 
+function ProblemCard({ title, message, onRetry, onSignOut }) {
+  return (
+    <div className="card" style={{ maxWidth: 520 }}>
+      <h2>{title}</h2>
+      <p className="muted">{message}</p>
+      <p className="muted" style={{ fontSize: 13 }}>
+        If this keeps happening, check in the Supabase dashboard that the project isn’t paused or restarting.
+      </p>
+      <div className="row">
+        <button className="btn" onClick={onRetry}>Try again</button>
+        {onSignOut && <button className="btn secondary" onClick={onSignOut}>Sign out</button>}
+      </div>
+    </div>
+  );
+}
+
 function Login({ sb }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,8 +152,12 @@ function Login({ sb }) {
     e.preventDefault();
     setBusy(true);
     setError('');
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) setError(error.message);
+    try {
+      const { error } = await withTimeout(sb.auth.signInWithPassword({ email, password }), 20000, 'Signing in');
+      if (error) setError(connectionMessage(error.message) || error.message);
+    } catch (err) {
+      setError(niceError(err));
+    }
     setBusy(false);
   }
 
@@ -132,9 +214,10 @@ function Dashboard({ api, email, onSignOut }) {
     setMeta({ settings: all.settings, editions: null });
   }, [api]);
   const loadEdition = useCallback(
-    async (id) => {
-      const d = await api.loadEdition(id);
-      setByEdition((m) => ({ ...m, [id]: d }));
+    async (id, tables) => {
+      const d = await api.loadEdition(id, tables);
+      // only the tables that were reloaded are replaced
+      setByEdition((m) => ({ ...m, [id]: tables && m[id] ? { ...m[id], ...d, missing: d.missing || m[id].missing } : d }));
     },
     [api]
   );
@@ -149,7 +232,7 @@ function Dashboard({ api, email, onSignOut }) {
         if (!m.editions) await loadSingle();
         else setMeta(m);
       } catch (err) {
-        if (!stop) setError(err.message);
+        if (!stop) setError(niceError(err));
       }
     })();
     return () => {
@@ -160,21 +243,28 @@ function Dashboard({ api, email, onSignOut }) {
   // Then the chosen edition (an edition opened before shows straight away and refreshes in the background)
   useEffect(() => {
     if (!editionId) return;
-    loadEdition(editionId).catch((err) => setError(err.message));
+    loadEdition(editionId).catch((err) => setError(niceError(err)));
   }, [editionId, loadEdition]);
 
-  // After a save: reload only this edition (+ the small settings/editions list)
+  // After a save: reload only what that save changed (e.g. a match → its match + line-up tables),
+  // in this edition only. Unknown changes → the whole edition + the small settings/editions list.
   const hasEditions = !!editions;
   const reload = useCallback(async () => {
+    const changed = api.takeChanged?.() || null;
     try {
       if (!hasEditions) await loadSingle();
       else {
-        const [m] = await Promise.all([api.loadMeta(), editionId ? loadEdition(editionId) : null]);
-        setMeta(m);
+        const needMeta = !changed || changed.some((t) => t === 'settings' || t === 'editions');
+        const tables = changed ? changed.filter((t) => t !== 'settings' && t !== 'editions') : null;
+        const [m] = await Promise.all([
+          needMeta ? api.loadMeta() : null,
+          editionId && (!tables || tables.length) ? loadEdition(editionId, tables || undefined) : null,
+        ]);
+        if (m) setMeta(m);
       }
       setError('');
     } catch (err) {
-      setError(err.message);
+      setError(niceError(err));
     }
   }, [api, hasEditions, editionId, loadEdition, loadSingle]);
 
