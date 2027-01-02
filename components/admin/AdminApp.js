@@ -201,6 +201,7 @@ function Dashboard({ api, email, onSignOut }) {
     } catch {}
   }
   const edition = editions?.find((e) => e.id === editionId) || null;
+  useEffect(() => api.setEdition?.(edition), [api, edition]);
 
   const [error, setError] = useState('');
   const [tab, setTab] = useState(TABS[0]);
